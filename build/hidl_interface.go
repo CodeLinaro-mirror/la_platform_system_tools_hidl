@@ -823,6 +823,8 @@ func getMinSdkVersion(name string) *string {
 
 var doubleLoadablePackageNames = []string{
 	"android.frameworks.bufferhub@1.0",
+	"android.hardware.camera.common@",
+	"android.hardware.camera.device@",
 	"android.hardware.cas@1.0",
 	"android.hardware.cas.native@1.0",
 	"android.hardware.configstore@",
@@ -837,6 +839,7 @@ var doubleLoadablePackageNames = []string{
 	"android.hardware.media.omx@",
 	"android.hardware.memtrack@1.0",
 	"android.hardware.neuralnetworks@",
+	"android.hardware.power@",
 	"android.hidl.allocator@",
 	"android.hidl.memory@",
 	"android.hidl.memory.token@",
