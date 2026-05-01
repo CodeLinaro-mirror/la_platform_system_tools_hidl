@@ -26,6 +26,7 @@ bootstrap_go_package {
     pkgPath: "android/soong/hidl",
     deps: [
         "blueprint",
+        "blueprint-depset",
         "blueprint-gobtools",
         "blueprint-proptools",
         "soong",

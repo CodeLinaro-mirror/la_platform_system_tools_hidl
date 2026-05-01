@@ -180,14 +180,54 @@ func (r InterfaceInfo) Encode(ctx gobtools.EncContext, buf *bytes.Buffer) error 
 	if err = gobtools.EncodeString(buf, r.FullRootOption); err != nil {
 		return err
 	}
+
+	if err = r.CurrentPath.Encode(ctx, buf); err != nil {
+		return err
+	}
+
+	if err = r.TransitiveHalPhonyDeps.EncodeInterface(ctx, buf); err != nil {
+		return err
+	}
 	return err
 }
 
 func (r InterfaceInfo) CustomHash(hasher *proptools.Hasher) error {
 	hasher.WriteString(":hidl.InterfaceInfo")
-	hasher.WriteInt(1)
+	hasher.WriteInt(3)
 	hasher.WriteString(":.string")
 	hasher.WriteString(r.FullRootOption)
+	if err := r.CurrentPath.CustomHash(hasher); err != nil {
+		return err
+	}
+	val5 := func(hasher *proptools.Hasher, val1 android.Path) error {
+		hasher.WriteString(":hidl.android.Path")
+		val2 := val1 == nil
+		if val2 {
+			hasher.WriteByte(0)
+		} else {
+			if v := reflect.ValueOf(val1); v.Kind() == reflect.Ptr {
+				if v.IsNil() {
+					panic(fmt.Errorf("nil pointer is not supported in interface"))
+				} else {
+					val3 := val1 == nil
+					if val3 {
+						hasher.WriteByte(0)
+					} else {
+						val4 := func(hasher *proptools.Hasher) error { return val1.(proptools.CustomHash).CustomHash(hasher) }
+						if err := proptools.HashReference(hasher, uintptr(v.Pointer()), val4); err != nil {
+							return err
+						}
+					}
+				}
+			} else {
+				val1.(proptools.CustomHash).CustomHash(hasher)
+			}
+		}
+		return nil
+	}
+	if err := r.TransitiveHalPhonyDeps.Hash(hasher, "android.Path", val5); err != nil {
+		return err
+	}
 	return nil
 }
 
@@ -196,6 +236,14 @@ func (r *InterfaceInfo) Decode(ctx gobtools.EncContext, buf *bytes.Reader) error
 
 	err = gobtools.DecodeString(buf, &r.FullRootOption)
 	if err != nil {
+		return err
+	}
+
+	if err = r.CurrentPath.Decode(ctx, buf); err != nil {
+		return err
+	}
+
+	if err = r.TransitiveHalPhonyDeps.DecodeInterface(ctx, buf); err != nil {
 		return err
 	}
 

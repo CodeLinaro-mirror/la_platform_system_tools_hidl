@@ -19,6 +19,7 @@ import (
 	"strings"
 
 	"github.com/google/blueprint"
+	"github.com/google/blueprint/depset"
 	"github.com/google/blueprint/proptools"
 
 	"android/soong/android"
@@ -35,52 +36,56 @@ var (
 
 	pctx = android.NewPackageContext("android/hidl")
 
-	hidl             = pctx.HostBinToolVariable("hidl", "hidl-gen")
-	hidlLint         = pctx.HostBinToolVariable("lint", "hidl-lint")
-	soong_zip        = pctx.HostBinToolVariable("soong_zip", "soong_zip")
+	hidl             = pctx.HostTool("hidl-gen")
+	hidlLint         = pctx.HostTool("hidl-lint")
 	intermediatesDir = pctx.IntermediatesPathVariable("intermediatesDir", "")
 
 	hidlRule = pctx.StaticRule("hidlRule", blueprint.RuleParams{
-		Depfile:         "${out}.d",
-		Deps:            blueprint.DepsGCC,
-		Command:         "rm -rf ${genDir} && ${hidl} -R -p . -d ${out}.d -o ${genDir} -L ${language} ${options} ${fqName}",
-		CommandDeps:     []string{"${hidl}"},
-		Description:     "HIDL ${language}: ${in} => ${out}",
-		SandboxDisabled: true,
+		Depfile: "${out}.d",
+		Deps:    blueprint.DepsGCC,
+		Command2: blueprint.NewCommand(
+			android.Rm, " -rf ${genDir} && ",
+			hidl, " -R -p . -d ${out}.d -o ${genDir} -L ${language} ${options} ${fqName}",
+		),
+		Description: "HIDL ${language}: ${in} => ${out}",
 	}, "fqName", "genDir", "language", "options")
 
 	hidlSrcJarRule = pctx.StaticRule("hidlSrcJarRule", blueprint.RuleParams{
 		Depfile: "${out}.d",
 		Deps:    blueprint.DepsGCC,
-		Command: "rm -rf ${genDir} && " +
-			"${hidl} -R -p . -d ${out}.d -o ${genDir}/srcs -L ${language} ${options} ${fqName} && " +
-			"${soong_zip} -o ${genDir}/srcs.srcjar -C ${genDir}/srcs -D ${genDir}/srcs",
-		CommandDeps:     []string{"${hidl}", "${soong_zip}"},
-		Description:     "HIDL ${language}: ${in} => srcs.srcjar",
-		SandboxDisabled: true,
+		Command2: blueprint.NewCommand(
+			android.Rm, " -rf ${genDir} && ",
+			hidl, " -R -p . -d ${out}.d -o ${genDir}/srcs -L ${language} ${options} ${fqName} && ",
+			android.SoongZip, " -o ${genDir}/srcs.srcjar -C ${genDir}/srcs -D ${genDir}/srcs",
+		),
+		Description: "HIDL ${language}: ${in} => srcs.srcjar",
 	}, "fqName", "genDir", "language", "options")
 
 	lintRule = pctx.StaticRule("lintRule", blueprint.RuleParams{
-		Command:         "rm -f ${output} && touch ${output} && ${lint} -j -e -R -p . ${options} ${fqName} > ${output}",
-		CommandDeps:     []string{"${lint}"},
-		Description:     "hidl-lint ${fqName}: ${out}",
-		SandboxDisabled: true,
+		Command2: blueprint.NewCommand(
+			android.Rm, " -f ${output} && ",
+			android.Touch, " ${output} && ",
+			hidlLint, " -j -e -R -p . ${options} ${fqName} > ${output}",
+		),
+		Description: "hidl-lint ${fqName}: ${out}",
 	}, "output", "options", "fqName")
 
 	zipLintRule = pctx.StaticRule("zipLintRule", blueprint.RuleParams{
-		Rspfile:         "$out.rsp",
-		RspfileContent:  "$files",
-		Command:         "rm -f ${output} && ${soong_zip} -o ${output} -C ${intermediatesDir} -l ${out}.rsp",
-		CommandDeps:     []string{"${soong_zip}"},
-		Description:     "Zipping hidl-lints into ${output}",
-		SandboxDisabled: true,
+		Rspfile:        "$out.rsp",
+		RspfileContent: "$files",
+		Command2: blueprint.NewCommand(
+			android.Rm, " -f ${output} && ",
+			android.SoongZip, " -o ${output} -C ${intermediatesDir} -l ${out}.rsp",
+		),
+		Description: "Zipping hidl-lints into ${output}",
 	}, "output", "files")
 
 	inheritanceHierarchyRule = pctx.StaticRule("inheritanceHierarchyRule", blueprint.RuleParams{
-		Command:         "rm -f ${out} && ${hidl} -L inheritance-hierarchy ${options} ${fqInterface} > ${out}",
-		CommandDeps:     []string{"${hidl}"},
-		Description:     "HIDL inheritance hierarchy: ${fqInterface} => ${out}",
-		SandboxDisabled: true,
+		Command2: blueprint.NewCommand(
+			android.Rm, " -f ${out} && ",
+			hidl, " -L inheritance-hierarchy ${options} ${fqInterface} > ${out}",
+		),
+		Description: "HIDL inheritance hierarchy: ${fqInterface} => ${out}",
 	}, "options", "fqInterface")
 
 	joinJsonObjectsToArrayRule = pctx.StaticRule("joinJsonObjectsToArrayRule", blueprint.RuleParams{
@@ -263,9 +268,14 @@ func (g *hidlGenRule) GenerateAndroidBuildActions(ctx android.ModuleContext) {
 
 	var extraOptions []string // including roots
 	var currentPath android.OptionalPath
+	var implicitInputs android.Paths
 	ctx.VisitDirectDepsProxy(func(dep android.ModuleProxy) {
 		if info, ok := android.OtherModuleProvider(ctx, dep, InterfaceInfoProvider); ok {
 			extraOptions = append(extraOptions, info.FullRootOption)
+			implicitInputs = append(implicitInputs, info.TransitiveHalPhonyDeps.ToList()...)
+			if info.CurrentPath.Valid() {
+				implicitInputs = append(implicitInputs, info.CurrentPath.Path())
+			}
 		}
 		if info, ok := android.OtherModuleProvider(ctx, dep, PackageRootInfoProvider); ok {
 			if currentPath.Valid() {
@@ -300,9 +310,10 @@ func (g *hidlGenRule) GenerateAndroidBuildActions(ctx android.ModuleContext) {
 
 	if g.properties.Language == "lint" {
 		ctx.Build(pctx, android.BuildParams{
-			Rule:   lintRule,
-			Inputs: inputs,
-			Output: g.genOutputs[0],
+			Rule:      lintRule,
+			Inputs:    inputs,
+			Implicits: implicitInputs, // keep as implicits since this rule does not emit a depfile
+			Output:    g.genOutputs[0],
 			Args: map[string]string{
 				"output":  g.genOutputs[0].String(),
 				"fqName":  g.properties.FqName,
@@ -316,9 +327,10 @@ func (g *hidlGenRule) GenerateAndroidBuildActions(ctx android.ModuleContext) {
 	if g.properties.Language == "inheritance-hierarchy" {
 		for i, intf := range interfaces {
 			ctx.Build(pctx, android.BuildParams{
-				Rule:   inheritanceHierarchyRule,
-				Inputs: inputs,
-				Output: g.genOutputs[i],
+				Rule:      inheritanceHierarchyRule,
+				Inputs:    inputs,
+				Implicits: implicitInputs, // keep as implicits since this rule does not emit a depfile
+				Output:    g.genOutputs[i],
 				Args: map[string]string{
 					"fqInterface": g.properties.FqName + "::" + intf,
 					"options":     strings.Join(extraOptions, " "),
@@ -332,6 +344,7 @@ func (g *hidlGenRule) GenerateAndroidBuildActions(ctx android.ModuleContext) {
 	ctx.Build(pctx, android.BuildParams{
 		Rule:            rule,
 		Inputs:          inputs,
+		OrderOnly:       implicitInputs,
 		Output:          g.genOutputs[0],
 		ImplicitOutputs: g.genOutputs[1:],
 		Args: map[string]string{
@@ -466,7 +479,9 @@ type hidlInterface struct {
 
 // @auto-generate: gob
 type InterfaceInfo struct {
-	FullRootOption string
+	FullRootOption         string
+	CurrentPath            android.OptionalPath
+	TransitiveHalPhonyDeps depset.DepSet[android.Path]
 }
 
 var InterfaceInfoProvider = blueprint.NewProvider[InterfaceInfo]()
@@ -737,6 +752,8 @@ func (h *hidlInterface) Name() string {
 func (h *hidlInterface) GenerateAndroidBuildActions(ctx android.ModuleContext) {
 	visited := false
 	fullRootOption := ""
+	var currentPath android.OptionalPath
+	var dependencyHalPhonyDeps []depset.DepSet[android.Path]
 	ctx.VisitDirectDepsProxy(func(dep android.ModuleProxy) {
 		if info, ok := android.OtherModuleProvider(ctx, dep, PackageRootInfoProvider); ok {
 			if visited {
@@ -744,18 +761,52 @@ func (h *hidlInterface) GenerateAndroidBuildActions(ctx android.ModuleContext) {
 			}
 			visited = true
 			fullRootOption = info.FullPackageRoot
+			currentPath = info.CurrentPath
+		}
+		if info, ok := android.OtherModuleProvider(ctx, dep, InterfaceInfoProvider); ok {
+			dependencyHalPhonyDeps = append(dependencyHalPhonyDeps, info.TransitiveHalPhonyDeps)
 		}
 	})
 	if !visited {
 		panic("internal error, no dependencies found but dependency added")
 	}
 
+	// Create a phony target for all .hal files in this package root.
+	var halsInInterface android.WritablePath
+	if h.ExportedToMake() {
+		halsInInterface = android.PathForPhony(ctx, ctx.ModuleName()+"-hals")
+		ctx.Build(pctx, android.BuildParams{
+			Rule:   blueprint.Phony,
+			Output: halsInInterface,
+			Inputs: android.PathsForModuleSrc(ctx, []string{"*.hal"}),
+		})
+	}
+
+	var transitiveHalPhonyDeps depset.DepSet[android.Path]
+	if halsInInterface != nil {
+		transitiveHalPhonyDeps = depset.New[android.Path](
+			depset.TOPOLOGICAL,
+			[]android.Path{halsInInterface},
+			dependencyHalPhonyDeps,
+		)
+	} else {
+		transitiveHalPhonyDeps = depset.New[android.Path](
+			depset.TOPOLOGICAL,
+			nil,
+			dependencyHalPhonyDeps,
+		)
+
+	}
+
 	android.SetProvider(ctx, InterfaceInfoProvider, InterfaceInfo{
-		FullRootOption: fullRootOption,
+		FullRootOption:         fullRootOption,
+		CurrentPath:            currentPath,
+		TransitiveHalPhonyDeps: transitiveHalPhonyDeps,
 	})
 }
 func (h *hidlInterface) DepsMutator(ctx android.BottomUpMutatorContext) {
 	ctx.AddDependency(ctx.Module(), nil, h.properties.Root)
+	ctx.AddDependency(ctx.Module(), nil, wrap("", h.properties.Interfaces, hidlInterfaceSuffix)...)
 }
 
 func HidlInterfaceFactory() android.Module {
