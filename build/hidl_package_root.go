@@ -25,14 +25,6 @@ import (
 
 //go:generate go run ../../../../build/blueprint/gobtools/codegen
 
-var (
-	currentTxtRule = pctx.StaticRule("currentTxtRule", blueprint.RuleParams{
-		Command:         "cp -f ${in} ${output}",
-		Description:     "copy current.txt: ${in} => ${output}",
-		SandboxDisabled: true,
-	}, "output")
-)
-
 type hidlPackageRootProperties struct {
 	// Path to the package root from android build root. It is recommended not to set this and
 	// use the current path. This will be deprecated in the future.
@@ -80,12 +72,9 @@ func (r *hidlPackageRoot) generateCurrentFile(ctx android.ModuleContext) {
 	r.genOutputs = append(r.genOutputs, output)
 
 	ctx.Build(pctx, android.BuildParams{
-		Rule:   currentTxtRule,
+		Rule:   android.CpRule,
 		Input:  r.currentPath.Path(),
 		Output: output,
-		Args: map[string]string{
-			"output": output.String(),
-		},
 	})
 }
 

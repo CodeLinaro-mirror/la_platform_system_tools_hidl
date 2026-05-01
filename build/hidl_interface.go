@@ -86,19 +86,20 @@ var (
 	joinJsonObjectsToArrayRule = pctx.StaticRule("joinJsonObjectsToArrayRule", blueprint.RuleParams{
 		Rspfile:        "$out.rsp",
 		RspfileContent: "$files",
-		Command: "rm -rf ${out} && " +
+		Command2: blueprint.NewCommand(
+			android.Rm, " -rf ${out} && ",
 			// Start the output array with an opening bracket.
-			"echo '[' >> ${out} && " +
+			android.Echo, " '[' >> ${out} && ",
 			// Add prebuilt declarations
-			"echo \"${extras}\" >> ${out} && " +
+			android.Echo, " \"${extras}\" >> ${out} && ",
 			// Append each input file and a comma to the output.
-			"for file in $$(cat ${out}.rsp); do " +
-			"cat $$file >> ${out}; echo ',' >> ${out}; " +
-			"done && " +
+			"for file in $$(cat ${out}.rsp); do ",
+			android.Cat, " $$file >> ${out}; ", android.Echo, " ',' >> ${out}; ",
+			"done && ",
 			// Remove the last comma, replacing it with the closing bracket.
-			"sed -i '$$d' ${out} && echo ']' >> ${out}",
-		Description:     "Joining JSON objects into array ${out}",
-		SandboxDisabled: true,
+			android.Sed, " -i '$$d' ${out} && ", android.Echo, " ']' >> ${out}",
+		),
+		Description: "Joining JSON objects into array ${out}",
 	}, "extras", "files")
 )
 
