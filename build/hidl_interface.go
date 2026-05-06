@@ -16,6 +16,7 @@ package hidl
 
 import (
 	"fmt"
+	"path/filepath"
 	"strings"
 
 	"github.com/google/blueprint"
@@ -341,12 +342,13 @@ func (g *hidlGenRule) GenerateAndroidBuildActions(ctx android.ModuleContext) {
 		return
 	}
 
+	depFile := g.genOutputs[0].AddExtension(ctx, "d")
 	ctx.Build(pctx, android.BuildParams{
 		Rule:            rule,
 		Inputs:          inputs,
 		OrderOnly:       implicitInputs,
 		Output:          g.genOutputs[0],
-		ImplicitOutputs: g.genOutputs[1:],
+		ImplicitOutputs: append(g.genOutputs[1:], depFile),
 		Args: map[string]string{
 			"genDir":   g.genOutputDir.String(),
 			"fqName":   g.properties.FqName,
@@ -772,31 +774,17 @@ func (h *hidlInterface) GenerateAndroidBuildActions(ctx android.ModuleContext) {
 	}
 
 	// Create a phony target for all .hal files in this package root.
-	var halsInInterface android.WritablePath
-	if h.ExportedToMake() {
-		halsInInterface = android.PathForPhony(ctx, ctx.ModuleName()+"-hals")
-		ctx.Build(pctx, android.BuildParams{
-			Rule:   blueprint.Phony,
-			Output: halsInInterface,
-			Inputs: android.PathsForModuleSrc(ctx, []string{"*.hal"}),
-		})
-	}
+	// ninja phony does not allow "/" in its name, replace with "_"
+	halsInDirectory := ctx.CreateNinjaPhonyOnce(
+		strings.Replace(ctx.ModuleDir(), "/", "_", -1)+"-hals",
+		[]string{filepath.Join(ctx.ModuleDir(), "*.hal")},
+	)
 
-	var transitiveHalPhonyDeps depset.DepSet[android.Path]
-	if halsInInterface != nil {
-		transitiveHalPhonyDeps = depset.New[android.Path](
-			depset.TOPOLOGICAL,
-			[]android.Path{halsInInterface},
-			dependencyHalPhonyDeps,
-		)
-	} else {
-		transitiveHalPhonyDeps = depset.New[android.Path](
-			depset.TOPOLOGICAL,
-			nil,
-			dependencyHalPhonyDeps,
-		)
-
-	}
+	transitiveHalPhonyDeps := depset.New[android.Path](
+		depset.TOPOLOGICAL,
+		[]android.Path{halsInDirectory},
+		dependencyHalPhonyDeps,
+	)
 
 	android.SetProvider(ctx, InterfaceInfoProvider, InterfaceInfo{
 		FullRootOption:         fullRootOption,
