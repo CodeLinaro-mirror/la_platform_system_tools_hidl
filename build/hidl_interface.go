@@ -48,8 +48,7 @@ var (
 			android.Rm, " -rf ${genDir} && ",
 			hidl, " -R -p . -d ${out}.d -o ${genDir} -L ${language} ${options} ${fqName}",
 		),
-		SandboxDisabled: true,
-		Description:     "HIDL ${language}: ${in} => ${out}",
+		Description: "HIDL ${language}: ${in} => ${out}",
 	}, "fqName", "genDir", "language", "options")
 
 	hidlSrcJarRule = pctx.StaticRule("hidlSrcJarRule", blueprint.RuleParams{
@@ -60,8 +59,7 @@ var (
 			hidl, " -R -p . -d ${out}.d -o ${genDir}/srcs -L ${language} ${options} ${fqName} && ",
 			android.SoongZip, " -o ${genDir}/srcs.srcjar -C ${genDir}/srcs -D ${genDir}/srcs",
 		),
-		SandboxDisabled: true,
-		Description:     "HIDL ${language}: ${in} => srcs.srcjar",
+		Description: "HIDL ${language}: ${in} => srcs.srcjar",
 	}, "fqName", "genDir", "language", "options")
 
 	lintRule = pctx.StaticRule("lintRule", blueprint.RuleParams{
@@ -70,8 +68,7 @@ var (
 			android.Touch, " ${output} && ",
 			hidlLint, " -j -e -R -p . ${options} ${fqName} > ${output}",
 		),
-		SandboxDisabled: true,
-		Description:     "hidl-lint ${fqName}: ${out}",
+		Description: "hidl-lint ${fqName}: ${out}",
 	}, "output", "options", "fqName")
 
 	zipLintRule = pctx.StaticRule("zipLintRule", blueprint.RuleParams{
@@ -81,8 +78,7 @@ var (
 			android.Rm, " -f ${output} && ",
 			android.SoongZip, " -o ${output} -C ${intermediatesDir} -l ${out}.rsp",
 		),
-		SandboxDisabled: true,
-		Description:     "Zipping hidl-lints into ${output}",
+		Description: "Zipping hidl-lints into ${output}",
 	}, "output", "files")
 
 	inheritanceHierarchyRule = pctx.StaticRule("inheritanceHierarchyRule", blueprint.RuleParams{
@@ -90,8 +86,7 @@ var (
 			android.Rm, " -f ${out} && ",
 			hidl, " -L inheritance-hierarchy ${options} ${fqInterface} > ${out}",
 		),
-		SandboxDisabled: true,
-		Description:     "HIDL inheritance hierarchy: ${fqInterface} => ${out}",
+		Description: "HIDL inheritance hierarchy: ${fqInterface} => ${out}",
 	}, "options", "fqInterface")
 
 	joinJsonObjectsToArrayRule = pctx.StaticRule("joinJsonObjectsToArrayRule", blueprint.RuleParams{
@@ -110,8 +105,7 @@ var (
 			// Remove the last comma, replacing it with the closing bracket.
 			android.Sed, " -i '$$d' ${out} && ", android.Echo, " ']' >> ${out}",
 		),
-		SandboxDisabled: true,
-		Description:     "Joining JSON objects into array ${out}",
+		Description: "Joining JSON objects into array ${out}",
 	}, "extras", "files")
 )
 
