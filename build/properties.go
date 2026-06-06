@@ -43,6 +43,7 @@ type ccProperties struct {
 	Double_loadable           *bool
 	Apex_available            []string
 	Min_sdk_version           *string
+	Target_bundle             *string
 }
 
 type javaProperties struct {

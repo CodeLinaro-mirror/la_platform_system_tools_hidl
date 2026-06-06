@@ -23,12 +23,7 @@ import (
 	"android/soong/android"
 )
 
-var (
-	currentTxtRule = pctx.StaticRule("currentTxtRule", blueprint.RuleParams{
-		Command:     "cp -f ${in} ${output}",
-		Description: "copy current.txt: ${in} => ${output}",
-	}, "output")
-)
+//go:generate go run ../../../../build/blueprint/gobtools/codegen
 
 type hidlPackageRootProperties struct {
 	// Path to the package root from android build root. It is recommended not to set this and
@@ -59,17 +54,14 @@ type hidlPackageRoot struct {
 
 var _ android.SourceFileProducer = (*hidlPackageRoot)(nil)
 
-func (r *hidlPackageRoot) getFullPackageRoot() string {
-	return "-r" + r.Name() + ":" + *r.properties.Path
+// @auto-generate: gob
+type PackageRootInfo struct {
+	FullPackageRoot string
+	CurrentPath     android.OptionalPath
+	RequireFrozen   bool
 }
 
-func (r *hidlPackageRoot) getCurrentPath() android.OptionalPath {
-	return r.currentPath
-}
-
-func (r *hidlPackageRoot) requireFrozen() bool {
-	return proptools.BoolDefault(r.properties.Require_frozen, false)
-}
+var PackageRootInfoProvider = blueprint.NewProvider[PackageRootInfo]()
 
 func (r *hidlPackageRoot) generateCurrentFile(ctx android.ModuleContext) {
 	if !r.currentPath.Valid() {
@@ -80,12 +72,9 @@ func (r *hidlPackageRoot) generateCurrentFile(ctx android.ModuleContext) {
 	r.genOutputs = append(r.genOutputs, output)
 
 	ctx.Build(pctx, android.BuildParams{
-		Rule:   currentTxtRule,
+		Rule:   android.CpRule,
 		Input:  r.currentPath.Path(),
 		Output: output,
-		Args: map[string]string{
-			"output": output.String(),
-		},
 	})
 }
 
@@ -113,6 +102,12 @@ func (r *hidlPackageRoot) GenerateAndroidBuildActions(ctx android.ModuleContext)
 	}
 
 	r.generateCurrentFile(ctx)
+
+	android.SetProvider(ctx, PackageRootInfoProvider, PackageRootInfo{
+		FullPackageRoot: "-r" + r.Name() + ":" + *r.properties.Path,
+		CurrentPath:     r.currentPath,
+		RequireFrozen:   proptools.Bool(r.properties.Require_frozen),
+	})
 }
 
 func (r *hidlPackageRoot) DepsMutator(ctx android.BottomUpMutatorContext) {

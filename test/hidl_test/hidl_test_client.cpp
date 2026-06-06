@@ -2250,24 +2250,24 @@ TEST_F(HidlTest, SafeUnionInterfaceTest) {
             EXPECT_EQ(InterfaceTypeSafeUnion::hidl_discriminator::noinit,
                       safeUnion.getDiscriminator());
 
-            isOk(safeunionInterface->setInterfaceB(
-                safeUnion, testArray, [&](const InterfaceTypeSafeUnion& safeUnion) {
-                    EXPECT_EQ(InterfaceTypeSafeUnion::hidl_discriminator::b,
-                              safeUnion.getDiscriminator());
+            EXPECT_TRUE(isOk(safeunionInterface->setInterfaceB(
+                    safeUnion, testArray, [&](const InterfaceTypeSafeUnion& safeUnion) {
+                        EXPECT_EQ(InterfaceTypeSafeUnion::hidl_discriminator::b,
+                                  safeUnion.getDiscriminator());
 
-                    for (size_t i = 0; i < testArray.size(); i++) {
-                        EXPECT_EQ(testArray[i], safeUnion.b()[i]);
-                    }
+                        for (size_t i = 0; i < testArray.size(); i++) {
+                            EXPECT_EQ(testArray[i], safeUnion.b()[i]);
+                        }
 
-                    EXPECT_OK(safeunionInterface->setInterfaceC(
-                            safeUnion, manager, [&](const InterfaceTypeSafeUnion& safeUnion) {
-                                EXPECT_EQ(InterfaceTypeSafeUnion::hidl_discriminator::c,
-                                          safeUnion.getDiscriminator());
+                        EXPECT_OK(safeunionInterface->setInterfaceC(
+                                safeUnion, manager, [&](const InterfaceTypeSafeUnion& safeUnion) {
+                                    EXPECT_EQ(InterfaceTypeSafeUnion::hidl_discriminator::c,
+                                              safeUnion.getDiscriminator());
 
-                                using ::android::hardware::interfacesEqual;
-                                EXPECT_TRUE(interfacesEqual(safeUnion.c(), manager));
-                            }));
-                }));
+                                    using ::android::hardware::interfacesEqual;
+                                    EXPECT_TRUE(interfacesEqual(safeUnion.c(), manager));
+                                }));
+                    })));
 
             EXPECT_OK(safeunionInterface->setInterfaceD(
                 safeUnion, testStringA, [&](const InterfaceTypeSafeUnion& safeUnion) {
