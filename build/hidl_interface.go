@@ -775,10 +775,10 @@ func (h *hidlInterface) GenerateAndroidBuildActions(ctx android.ModuleContext) {
 
 	// Create a phony target for all .hal files in this package root.
 	// ninja phony does not allow "/" in its name, replace with "_"
-	halsInDirectory := ctx.CreateNinjaPhonyOnce(
-		strings.Replace(ctx.ModuleDir(), "/", "_", -1)+"-hals",
-		[]string{filepath.Join(ctx.ModuleDir(), "*.hal")},
-	)
+	halsInDirectory := ctx.CreateNinjaPhonyOnce(android.CNPOArgs{
+		Name:  strings.Replace(ctx.ModuleDir(), "/", "_", -1) + "-hals",
+		Globs: []string{filepath.Join(ctx.ModuleDir(), "*.hal")},
+	})
 
 	transitiveHalPhonyDeps := depset.New[android.Path](
 		depset.TOPOLOGICAL,
