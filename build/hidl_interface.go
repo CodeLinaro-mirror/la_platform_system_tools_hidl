@@ -451,10 +451,6 @@ type hidlInterfaceProperties struct {
 	// Installs the vendor variant of the module to the /odm partition instead of
 	// the /vendor partition.
 	Odm_available *bool
-
-	// Name of a cc_library_bundle module that bundles this. Clients will use the bundle library
-	// instead of this.
-	Target_bundle *string
 }
 
 type hidlInterface struct {
@@ -645,7 +641,6 @@ This corresponds to the "-r%s:<some path>" option that would be passed into hidl
 			Export_generated_headers: []string{name.headersName()},
 			Apex_available:           i.properties.Apex_available,
 			Min_sdk_version:          getMinSdkVersion(name.string()),
-			Target_bundle:            i.properties.Target_bundle,
 		})
 	}
 
