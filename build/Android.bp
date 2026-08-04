@@ -48,5 +48,8 @@ bootstrap_go_package {
 
 hidl_interfaces_metadata {
     name: "hidl_metadata_json",
-    visibility: ["//system/tools/hidl:__subpackages__"],
+    visibility: [
+        "//system/tools/hidl:__subpackages__",
+        "//build/soong",
+    ],
 }

@@ -114,7 +114,25 @@ func init() {
 	android.RegisterModuleType("hidl_interface", HidlInterfaceFactory)
 	android.RegisterParallelSingletonType("all_hidl_lints", allHidlLintsFactory)
 	android.RegisterModuleType("hidl_interfaces_metadata", hidlInterfacesMetadataSingletonFactory)
+	android.PrePartialMutators(registerPrePartialMutators)
 	pctx.Import("android/soong/android")
+}
+
+func registerPrePartialMutators(ctx android.RegisterMutatorsContext) {
+	ctx.BottomUp("hidlReverseDeps", hidlReverseDeps).UsesReverseDependencies()
+}
+
+func hidlReverseDeps(ctx android.BottomUpMutatorContext) {
+	if _, ok := ctx.Module().(*hidlInterface); ok {
+		ctx.AddReverseDependency(ctx.Module(), nil, hidlMetadataSingletonName)
+	}
+	if _, ok := ctx.Module().(*hidlGenRule); ok {
+		ctx.AddReverseDependency(ctx.Module(), nil, hidlMetadataSingletonName)
+	}
+	if ctx.ModuleName() == "hidl_metadata_json" {
+		// Necessary for building droid with partial analysis.
+		ctx.AddReverseDependency(ctx.Module(), nil, "droid")
+	}
 }
 
 func hidlInterfacesMetadataSingletonFactory() android.Module {
@@ -378,8 +396,6 @@ func (g *hidlGenRule) DepsMutator(ctx android.BottomUpMutatorContext) {
 	ctx.AddDependency(ctx.Module(), nil, g.properties.FqName+hidlInterfaceSuffix)
 	ctx.AddDependency(ctx.Module(), nil, wrap("", g.properties.Interfaces, hidlInterfaceSuffix)...)
 	ctx.AddDependency(ctx.Module(), nil, g.properties.Root)
-
-	ctx.AddReverseDependency(ctx.Module(), nil, hidlMetadataSingletonName)
 }
 
 func hidlGenFactory() android.Module {
