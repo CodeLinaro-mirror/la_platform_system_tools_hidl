@@ -129,10 +129,9 @@ func hidlReverseDeps(ctx android.BottomUpMutatorContext) {
 	if _, ok := ctx.Module().(*hidlGenRule); ok {
 		ctx.AddReverseDependency(ctx.Module(), nil, hidlMetadataSingletonName)
 	}
-	if ctx.ModuleName() == "hidl_metadata_json" {
+	if ctx.ModuleName() == "droid" {
 		// Necessary for building droid with partial analysis.
-		// TODO(b/538270594): re-enable this
-		// ctx.AddReverseDependency(ctx.Module(), nil, "droid")
+		ctx.AddDependency(ctx.Module(), nil, hidlMetadataSingletonName)
 	}
 }
 
