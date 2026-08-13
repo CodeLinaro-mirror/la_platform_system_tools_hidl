@@ -52,6 +52,8 @@ cc_defaults {
         "-Wall",
         "-Werror",
         "-Wextra-semi",
+        // Bulk-suppressed; see b/477268523 for details
+        "-Wno-nontrivial-memcall",
     ],
     tidy_checks: [
         // _hidl_cb and addOnewayTask are stuck because of the legacy ABI
@@ -96,7 +98,7 @@ cc_library_host_static {
         "TypeDef.cpp",
         "VectorType.cpp",
     ],
-    header_libs: ["libhwbinder_headers"],  // for constants
+    header_libs: ["libhwbinder_headers"], // for constants
     shared_libs: [
         "libbase",
         "liblog",
